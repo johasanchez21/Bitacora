@@ -1,7 +1,7 @@
 package cl.duoc.bitacora.controller;
 
 import cl.duoc.bitacora.model.Usuario;
-import cl.duoc.bitacora.repository.UsuarioRepository;
+import cl.duoc.bitacora.service.UsuarioService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -15,15 +15,15 @@ import java.util.Map;
 @CrossOrigin(origins = "*")
 public class UsuarioController {
 
-    private final UsuarioRepository usuarioRepository;
+    private final UsuarioService usuarioService;
 
-    public UsuarioController(UsuarioRepository usuarioRepository) {
-        this.usuarioRepository = usuarioRepository;
+    public UsuarioController(UsuarioService usuarioService) {
+        this.usuarioService = usuarioService;
     }
 
     @GetMapping
     public List<Usuario> listarTodos() {
-        return usuarioRepository.findAll();
+        return usuarioService.listarTodos();
     }
 
     @PostMapping("/login")
@@ -35,19 +35,18 @@ public class UsuarioController {
             return ResponseEntity.badRequest().body("Correo y contraseña obligatorios");
         }
 
-        return usuarioRepository.findByCorreoIgnoreCase(correo.trim())
-                .filter(u -> u.getPassword().equals(password))
+        return usuarioService.autenticar(correo, password)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED).build());
     }
 
     @PostMapping
     public ResponseEntity<?> registrar(@Valid @RequestBody Usuario usuario) {
-        usuario.setId(null);
-        if (usuarioRepository.findByCorreoIgnoreCase(usuario.getCorreo()).isPresent()) {
-            return ResponseEntity.badRequest().body("El correo ya se encuentra registrado");
+        try {
+            Usuario nuevo = usuarioService.registrar(usuario);
+            return ResponseEntity.status(HttpStatus.CREATED).body(nuevo);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
         }
-        Usuario nuevo = usuarioRepository.save(usuario);
-        return ResponseEntity.status(HttpStatus.CREATED).body(nuevo);
     }
 }

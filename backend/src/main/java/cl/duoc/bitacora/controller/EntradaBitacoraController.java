@@ -1,8 +1,7 @@
 package cl.duoc.bitacora.controller;
 
 import cl.duoc.bitacora.model.EntradaBitacora;
-import cl.duoc.bitacora.model.EstadoEntrada;
-import cl.duoc.bitacora.repository.EntradaBitacoraRepository;
+import cl.duoc.bitacora.service.EntradaBitacoraService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,47 +15,41 @@ import java.util.Map;
 @CrossOrigin(origins = "*")
 public class EntradaBitacoraController {
 
-    private final EntradaBitacoraRepository entradaRepository;
+    private final EntradaBitacoraService entradaService;
 
-    public EntradaBitacoraController(EntradaBitacoraRepository entradaRepository) {
-        this.entradaRepository = entradaRepository;
+    public EntradaBitacoraController(EntradaBitacoraService entradaService) {
+        this.entradaService = entradaService;
     }
 
     @GetMapping
     public List<EntradaBitacora> listarTodas() {
-        return entradaRepository.findAll();
+        return entradaService.listarTodas();
     }
 
     @GetMapping("/estudiante/{estudianteId}")
     public List<EntradaBitacora> listarPorEstudiante(@PathVariable Long estudianteId) {
-        return entradaRepository.findByEstudianteIdOrderByIdDesc(estudianteId);
+        return entradaService.listarPorEstudiante(estudianteId);
     }
 
     @GetMapping("/enviadas")
     public List<EntradaBitacora> listarEnviadas() {
-        return entradaRepository.findByEstadoOrderByIdDesc(EstadoEntrada.ENVIADA);
+        return entradaService.listarEnviadas();
     }
 
     @PostMapping
     public ResponseEntity<?> crearEntrada(@Valid @RequestBody EntradaBitacora entrada) {
-        entrada.setId(null);
-        if (entrada.getEstado() == null) {
-            entrada.setEstado(EstadoEntrada.BORRADOR);
-        }
-        EntradaBitacora guardada = entradaRepository.save(entrada);
+        EntradaBitacora guardada = entradaService.crearEntrada(entrada);
         return ResponseEntity.status(HttpStatus.CREATED).body(guardada);
     }
 
     @PutMapping("/{id}/revisar")
     public ResponseEntity<?> revisarEntrada(@PathVariable Long id, @RequestBody Map<String, String> body) {
-        String comentario = body.get("comentario");
-        if (comentario == null || comentario.isBlank()) {
-            return ResponseEntity.badRequest().body("El comentario de revisión es obligatorio");
+        try {
+            return entradaService.revisarEntrada(id, body.get("comentario"))
+                    .map(ResponseEntity::ok)
+                    .orElseGet(() -> ResponseEntity.notFound().build());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
         }
-        return entradaRepository.findById(id).map(e -> {
-            e.setComentarioProfesor(comentario.trim());
-            e.setEstado(EstadoEntrada.REVISADA);
-            return ResponseEntity.ok(entradaRepository.save(e));
-        }).orElseGet(() -> ResponseEntity.notFound().build());
     }
 }
