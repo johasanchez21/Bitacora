@@ -64,6 +64,7 @@ dependencies {
     implementation("androidx.room:room-runtime:2.8.4")
     implementation("androidx.room:room-ktx:2.8.4")
     implementation("io.coil-kt.coil3:coil-compose:3.3.0")
+    implementation("androidx.compose.ui:ui-text-google-fonts:1.7.5")
     testImplementation(libs.junit)
     testImplementation("io.mockk:mockk:1.13.16")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.1")

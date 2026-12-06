@@ -46,7 +46,6 @@ class EntradaBitacoraRepository(
             var entradaServidor = entrada
 
             try {
-                // Al enviar una entrada nueva al servidor, enviar DTO con id = null (id = 0)
                 val dtoEnviar = entrada.copy(id = 0).toDto()
                 val response = apiService.crearEntrada(dtoEnviar)
                 if (response.isSuccessful && response.body() != null) {
@@ -79,11 +78,7 @@ class EntradaBitacoraRepository(
                 val guardada = entradaServidor.copy(id = idFinal.toInt())
                 synchronized(entradasMemoria) {
                     val idx = entradasMemoria.indexOfFirst { it.id == guardada.id }
-                    if (idx != -1) {
-                        entradasMemoria[idx] = guardada
-                    } else {
-                        entradasMemoria.add(guardada)
-                    }
+                    if (idx != -1) entradasMemoria[idx] = guardada else entradasMemoria.add(guardada)
                     notificarCambioMemoria()
                 }
                 return idFinal
@@ -92,31 +87,23 @@ class EntradaBitacoraRepository(
                     val nuevoId = if (entradaServidor.id > 0) entradaServidor.id else ((entradasMemoria.maxOfOrNull { it.id } ?: 0) + 1)
                     val e = entradaServidor.copy(id = nuevoId)
                     val idx = entradasMemoria.indexOfFirst { it.id == nuevoId }
-                    if (idx != -1) {
-                        entradasMemoria[idx] = e
-                    } else {
-                        entradasMemoria.add(e)
-                    }
+                    if (idx != -1) entradasMemoria[idx] = e else entradasMemoria.add(e)
                     notificarCambioMemoria()
                     return nuevoId.toLong()
                 }
             }
         }
 
-        // Guardado de BORRADOR local
+        // Guardado de BORRADOR únicamente en almacenamiento local (Room) hasta que se envíe
         val currentDao = dao
-        val idGenerado: Long = if (currentDao != null) {
+        return if (currentDao != null) {
             val entradaAInsertar = if (entrada.id > 0) entrada else entrada.copy(id = 0)
             val idLocal = currentDao.insertarEntrada(entradaAInsertar.toEntity())
             val idFinal = if (entradaAInsertar.id > 0) entradaAInsertar.id.toLong() else idLocal
             val guardada = entradaAInsertar.copy(id = idFinal.toInt())
             synchronized(entradasMemoria) {
                 val idx = entradasMemoria.indexOfFirst { it.id == guardada.id }
-                if (idx != -1) {
-                    entradasMemoria[idx] = guardada
-                } else {
-                    entradasMemoria.add(guardada)
-                }
+                if (idx != -1) entradasMemoria[idx] = guardada else entradasMemoria.add(guardada)
                 notificarCambioMemoria()
             }
             idFinal
@@ -125,39 +112,11 @@ class EntradaBitacoraRepository(
                 val nuevoId = if (entrada.id > 0) entrada.id else ((entradasMemoria.maxOfOrNull { it.id } ?: 0) + 1)
                 val e = entrada.copy(id = nuevoId)
                 val idx = entradasMemoria.indexOfFirst { it.id == nuevoId }
-                if (idx != -1) {
-                    entradasMemoria[idx] = e
-                } else {
-                    entradasMemoria.add(e)
-                }
+                if (idx != -1) entradasMemoria[idx] = e else entradasMemoria.add(e)
                 notificarCambioMemoria()
                 nuevoId.toLong()
             }
         }
-
-        try {
-            val dtoSinIdLocal = entrada.copy(id = 0).toDto()
-            val response = apiService.crearEntrada(dtoSinIdLocal)
-            if (response.isSuccessful && response.body() != null) {
-                val remota = response.body()!!.toDomain()
-                if (currentDao != null) {
-                    currentDao.insertarEntrada(remota.toEntity())
-                }
-                synchronized(entradasMemoria) {
-                    val idx = entradasMemoria.indexOfFirst { it.id == remota.id }
-                    if (idx != -1) {
-                        entradasMemoria[idx] = remota
-                    } else {
-                        entradasMemoria.add(remota)
-                    }
-                    notificarCambioMemoria()
-                }
-            }
-        } catch (e: Exception) {
-            if (e is CancellationException) throw e
-        }
-
-        return idGenerado
     }
 
     fun obtenerEntradasPorEstudiante(
@@ -218,43 +177,16 @@ class EntradaBitacoraRepository(
     suspend fun actualizarBorrador(
         entrada: EntradaBitacora
     ): Boolean {
+        val borrador = entrada.copy(estado = EstadoEntrada.BORRADOR)
         val currentDao = dao
         if (currentDao != null) {
-            currentDao.insertarEntrada(entrada.toEntity())
-            synchronized(entradasMemoria) {
-                val idx = entradasMemoria.indexOfFirst { it.id == entrada.id }
-                if (idx != -1) {
-                    entradasMemoria[idx] = entrada
-                } else {
-                    entradasMemoria.add(entrada)
-                }
-                notificarCambioMemoria()
-            }
-        } else {
-            synchronized(entradasMemoria) {
-                val idx = entradasMemoria.indexOfFirst { it.id == entrada.id }
-                if (idx != -1) {
-                    entradasMemoria[idx] = entrada
-                } else {
-                    entradasMemoria.add(entrada)
-                }
-                notificarCambioMemoria()
-            }
+            currentDao.insertarEntrada(borrador.toEntity())
         }
-
-        try {
-            val dtoEnviar = entrada.copy(id = 0).toDto()
-            val response = apiService.crearEntrada(dtoEnviar)
-            if (response.isSuccessful && response.body() != null) {
-                val remota = response.body()!!.toDomain()
-                if (currentDao != null) {
-                    currentDao.insertarEntrada(remota.toEntity())
-                }
-            }
-        } catch (e: Exception) {
-            if (e is CancellationException) throw e
+        synchronized(entradasMemoria) {
+            val idx = entradasMemoria.indexOfFirst { it.id == borrador.id }
+            if (idx != -1) entradasMemoria[idx] = borrador else entradasMemoria.add(borrador)
+            notificarCambioMemoria()
         }
-
         return true
     }
 
@@ -270,15 +202,16 @@ class EntradaBitacoraRepository(
             if (response.isSuccessful && response.body() != null) {
                 val entradaFinal = response.body()!!.toDomain()
                 if (currentDao != null) {
+                    // Elimina el borrador local antiguo antes de guardar la entrada enviada con el ID de MySQL
+                    if (entrada.id > 0 && entrada.id != entradaFinal.id) {
+                        currentDao.eliminarEntradaPorId(entrada.id)
+                    }
                     currentDao.insertarEntrada(entradaFinal.toEntity())
                 }
                 synchronized(entradasMemoria) {
-                    val idx = entradasMemoria.indexOfFirst { it.id == entradaFinal.id || it.id == entrada.id }
-                    if (idx != -1) {
-                        entradasMemoria[idx] = entradaFinal
-                    } else {
-                        entradasMemoria.add(entradaFinal)
-                    }
+                    entradasMemoria.removeAll { it.id == entrada.id }
+                    val idx = entradasMemoria.indexOfFirst { it.id == entradaFinal.id }
+                    if (idx != -1) entradasMemoria[idx] = entradaFinal else entradasMemoria.add(entradaFinal)
                     notificarCambioMemoria()
                 }
                 return true
@@ -287,20 +220,6 @@ class EntradaBitacoraRepository(
             if (e is CancellationException) throw e
         }
 
-        // Si la llamada al backend no fue exitosa o no hubo conexion:
-        val borradorLocal = entrada.copy(estado = EstadoEntrada.BORRADOR)
-        if (currentDao != null) {
-            currentDao.insertarEntrada(borradorLocal.toEntity())
-        }
-        synchronized(entradasMemoria) {
-            val idx = entradasMemoria.indexOfFirst { it.id == borradorLocal.id }
-            if (idx != -1) {
-                entradasMemoria[idx] = borradorLocal
-            } else {
-                entradasMemoria.add(borradorLocal)
-            }
-            notificarCambioMemoria()
-        }
         return false
     }
 

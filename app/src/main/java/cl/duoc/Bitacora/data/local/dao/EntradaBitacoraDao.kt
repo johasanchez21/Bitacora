@@ -37,6 +37,9 @@ interface EntradaBitacoraDao {
         entrada: EntradaBitacoraEntity
     )
 
+    @Query("DELETE FROM entradas_bitacora WHERE id = :id")
+    suspend fun eliminarEntradaPorId(id: Int)
+
     @Query(
         """
     SELECT * FROM entradas_bitacora
