@@ -138,16 +138,25 @@ fun RegistroScreen(
                 style = MaterialTheme.typography.titleSmall
             )
 
-            listOf(1 to "1° Medio A - 2025", 2 to "2° Medio B - 2025").forEach { (id, nombre) ->
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Checkbox(
-                        checked = viewModel.cursosSeleccionados.contains(id),
-                        onCheckedChange = { viewModel.toggleSeleccionCurso(id) }
-                    )
-                    Text(nombre)
+            if (viewModel.cursosDisponibles.isEmpty()) {
+                Text(
+                    text = "Cargando cursos disponibles...",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+            } else {
+                viewModel.cursosDisponibles.forEach { curso ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Checkbox(
+                            checked = viewModel.cursosSeleccionados.contains(curso.id),
+                            onCheckedChange = { viewModel.toggleSeleccionCurso(curso.id) }
+                        )
+                        Text(curso.nombre)
+                    }
                 }
             }
         }

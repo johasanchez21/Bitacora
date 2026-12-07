@@ -5,7 +5,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cl.duoc.Bitacora.data.repository.CursoRepository
 import cl.duoc.Bitacora.data.repository.UsuarioRepository
+import cl.duoc.Bitacora.domain.model.Curso
 import cl.duoc.Bitacora.domain.model.RolUsuario
 import cl.duoc.Bitacora.domain.model.Usuario
 import cl.duoc.Bitacora.domain.validation.LoginValidator
@@ -22,11 +24,15 @@ sealed interface RegistroUiState {
 }
 
 class RegistroViewModel(
-    private val usuarioRepository: UsuarioRepository = UsuarioRepository.obtenerInstancia()
+    private val usuarioRepository: UsuarioRepository = UsuarioRepository.obtenerInstancia(),
+    private val cursoRepository: CursoRepository = CursoRepository.obtenerInstancia()
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<RegistroUiState>(RegistroUiState.Idle)
     val uiState: StateFlow<RegistroUiState> = _uiState.asStateFlow()
+
+    var cursosDisponibles by mutableStateOf<List<Curso>>(emptyList())
+        private set
 
     var nombre by mutableStateOf("")
         private set
@@ -60,6 +66,18 @@ class RegistroViewModel(
 
     var cargando by mutableStateOf(false)
         private set
+
+    init {
+        cargarCursos()
+    }
+
+    fun cargarCursos() {
+        viewModelScope.launch {
+            cursoRepository.obtenerTodosLosCursos().collect { lista ->
+                cursosDisponibles = lista
+            }
+        }
+    }
 
     fun actualizarNombre(nuevo: String) {
         nombre = nuevo
