@@ -71,17 +71,20 @@ class UsuarioRepository(
                 val u = response.body()!!.toDomain()
                 synchronized(usuariosMemoria) { usuariosMemoria.add(u) }
                 return Result.success(u)
+            } else {
+                val errorStr = response.errorBody()?.string()
+                val mensaje = if (!errorStr.isNullOrBlank() && !errorStr.contains("<html>")) {
+                    errorStr
+                } else if (response.code() == 400) {
+                    "El correo ya se encuentra registrado o los datos ingresados no son válidos."
+                } else {
+                    "Error del servidor (${response.code()}). No se pudo guardar el usuario en la base de datos."
+                }
+                return Result.failure(Exception(mensaje))
             }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-        }
-
-        // Fallback local
-        synchronized(usuariosMemoria) {
-            val nuevoId = (usuariosMemoria.maxOfOrNull { it.id } ?: 0) + 1
-            val u = usuario.copy(id = nuevoId)
-            usuariosMemoria.add(u)
-            return Result.success(u)
+            return Result.failure(Exception("No se pudo conectar con el servidor Spring Boot. Verifica que el backend esté ejecutándose y la red esté configurada."))
         }
     }
 }

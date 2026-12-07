@@ -8,6 +8,7 @@ import cl.duoc.Bitacora.domain.model.Usuario
 import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -58,5 +59,27 @@ class UsuarioRepositoryTest {
 
         assertTrue(res.isSuccess)
         assertEquals(5, res.getOrNull()?.id)
+    }
+
+    @Test
+    fun `registrarUsuario con fallo de red retorna Result failure`() = runBlocking {
+        val u = Usuario(nombre = "Ana Maria", correo = "ana@duoc.cl", password = "pass", rol = RolUsuario.Estudiante, cursoIds = listOf(1))
+        coEvery { apiService.registrarUsuario(any()) } throws Exception("Sin red")
+
+        val res = repository.registrarUsuario(u)
+
+        assertTrue(res.isFailure)
+        assertTrue(res.exceptionOrNull()?.message?.contains("Spring Boot") == true)
+    }
+
+    @Test
+    fun `registrarUsuario con respuesta de error HTTP 400 del servidor retorna Result failure`() = runBlocking {
+        val u = Usuario(nombre = "Ana Maria", correo = "ana@duoc.cl", password = "pass", rol = RolUsuario.Estudiante, cursoIds = listOf(1))
+        coEvery { apiService.registrarUsuario(any()) } returns Response.error(400, "El correo ya se encuentra registrado".toResponseBody(null))
+
+        val res = repository.registrarUsuario(u)
+
+        assertTrue(res.isFailure)
+        assertEquals("El correo ya se encuentra registrado", res.exceptionOrNull()?.message)
     }
 }

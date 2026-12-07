@@ -5,6 +5,7 @@ import cl.duoc.Bitacora.data.local.dao.CursoDao
 import cl.duoc.Bitacora.data.local.entity.BitacoraEntity
 import cl.duoc.Bitacora.data.local.entity.CursoEntity
 import cl.duoc.Bitacora.data.remote.BitacoraApiService
+import cl.duoc.Bitacora.data.remote.dto.UsuarioDto
 import cl.duoc.Bitacora.data.repository.BitacoraRepository
 import cl.duoc.Bitacora.data.repository.CursoRepository
 import cl.duoc.Bitacora.data.repository.UsuarioRepository
@@ -12,6 +13,7 @@ import cl.duoc.Bitacora.domain.model.Bitacora
 import cl.duoc.Bitacora.domain.model.Curso
 import cl.duoc.Bitacora.domain.model.RolUsuario
 import cl.duoc.Bitacora.domain.model.Usuario
+import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -19,6 +21,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import retrofit2.Response
 
 class ReglasDeNegocioTest {
 
@@ -117,6 +120,11 @@ class ReglasDeNegocioTest {
 
     @Test
     fun `Regla 2 - Estudiante debe pertenecer a lo menos a un curso`() = runBlocking {
+        coEvery { mockApi.registrarUsuario(any()) } answers {
+            val dto = firstArg<UsuarioDto>()
+            Response.success(dto.copy(id = 100L))
+        }
+
         val repo = UsuarioRepository(mockApi)
 
         val estudianteSinCurso = Usuario(
